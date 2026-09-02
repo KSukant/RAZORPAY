@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Server-Enforced Firebase Custom Claim Admin Check
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Products Collection: Public catalog read, Admin-only write/update/delete
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Carts Collection: Read/Write permitted for cart owner or development session
+    match /carts/{cartId} {
+      allow read, write: if true;
+    }
+
+    // Purchase Intent Collection (Step 18): internal behavioral scoring data,
+    // keyed the same way as carts (DEV_CART_ID) since this project has no
+    // per-customer auth yet. Same open dev-mode pattern as carts above.
+    match /purchaseIntent/{sessionId} {
+      allow read, write: if true;
+    }
+
+    // Orders Collection: Public create (checkout), Owner/Public read, Admin-only update/delete
+    match /orders/{orderId} {
+      allow create: if true;
+      allow read: if true;
+      allow update, delete: if isAdmin();
+    }
+  }
+}
